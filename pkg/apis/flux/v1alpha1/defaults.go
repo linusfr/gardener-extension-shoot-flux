@@ -47,6 +47,15 @@ func SetDefaults_FluxConfig(obj *FluxConfig) {
 			if obj.Kustomization.Template.Spec.SourceRef.Namespace == "" && sourceNamespace != "" {
 				obj.Kustomization.Template.Spec.SourceRef.Namespace = sourceNamespace
 			}
+
+			if obj.Kustomization.Template.Spec.SourceRef.Kind == "" {
+				switch sourceObj.(type) {
+				case *sourcev1.GitRepository:
+					obj.Kustomization.Template.Spec.SourceRef.Kind = sourcev1.GitRepositoryKind
+				case *sourcev1.OCIRepository:
+					obj.Kustomization.Template.Spec.SourceRef.Kind = sourcev1.OCIRepositoryKind
+				}
+			}
 		}
 	}
 

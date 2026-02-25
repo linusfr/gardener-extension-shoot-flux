@@ -236,6 +236,47 @@ var _ = Describe("FluxConfig defaulting", func() {
 			Expect(obj.Kustomization.Template.Name).To(Equal("flux-system"))
 			Expect(obj.Kustomization.Template.Namespace).To(Equal("flux-system"))
 		})
+
+		It("should default sourceRef.kind to GitRepository for Git source", func() {
+			SetObjectDefaults_FluxConfig(obj)
+
+			Expect(obj.Kustomization.Template.Spec.SourceRef.Kind).To(Equal(sourcev1.GitRepositoryKind))
+		})
+
+		It("should default sourceRef.kind to OCIRepository for OCI source", func() {
+			obj.Source = &Source{
+				Template: encodeSourceTemplateForTest(&sourcev1.OCIRepository{
+					Spec: sourcev1.OCIRepositorySpec{
+						URL: "oci://ghcr.io/example/manifests",
+						Reference: &sourcev1.OCIRepositoryRef{
+							Tag: "v1.0.0",
+						},
+					},
+				}),
+			}
+
+			SetObjectDefaults_FluxConfig(obj)
+
+			Expect(obj.Kustomization.Template.Spec.SourceRef.Kind).To(Equal(sourcev1.OCIRepositoryKind))
+		})
+
+		It("should not overwrite sourceRef.kind if set explicitly", func() {
+			obj.Source = &Source{
+				Template: encodeSourceTemplateForTest(&sourcev1.OCIRepository{
+					Spec: sourcev1.OCIRepositorySpec{
+						URL: "oci://ghcr.io/example/manifests",
+						Reference: &sourcev1.OCIRepositoryRef{
+							Tag: "v1.0.0",
+						},
+					},
+				}),
+			}
+			obj.Kustomization.Template.Spec.SourceRef.Kind = sourcev1.GitRepositoryKind
+
+			SetObjectDefaults_FluxConfig(obj)
+
+			Expect(obj.Kustomization.Template.Spec.SourceRef.Kind).To(Equal(sourcev1.GitRepositoryKind))
+		})
 	})
 })
 

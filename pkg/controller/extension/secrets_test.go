@@ -78,8 +78,10 @@ var _ = Describe("ReconcileSecrets", Ordered, func() {
 					"app.kubernetes.io/test": "true",
 				},
 			},
+			Type: corev1.SecretTypeDockerConfigJson,
 			Data: map[string][]byte{
-				"foo": []byte("ssh"),
+				"foo":               []byte("ssh"),
+				".dockerconfigjson": []byte("{}"),
 			},
 		})).To(Succeed())
 		Expect(seedClient.Create(ctx, &corev1.Secret{
@@ -107,6 +109,7 @@ var _ = Describe("ReconcileSecrets", Ordered, func() {
 		}}
 		Expect(shootClient.Get(ctx, client.ObjectKeyFromObject(createdSecret), createdSecret)).To(Succeed())
 		Expect(createdSecret.Data).To(HaveKeyWithValue("foo", []byte("ssh")))
+		Expect(createdSecret.Type).To(Equal(corev1.SecretTypeDockerConfigJson))
 		Expect(createdSecret.Labels).To(HaveKeyWithValue(managedByLabelKey, managedByLabelValue))
 		Expect(createdSecret.Labels).To(HaveKeyWithValue("app.kubernetes.io/test", "true"))
 	})
@@ -132,6 +135,7 @@ var _ = Describe("ReconcileSecrets", Ordered, func() {
 		}}
 		Expect(shootClient.Get(ctx, client.ObjectKeyFromObject(createdSecret), createdSecret)).To(Succeed())
 		createdSecret.Data["foo"] = []byte("changed")
+		createdSecret.Type = corev1.SecretTypeOpaque
 		Expect(shootClient.Update(ctx, createdSecret)).To(Succeed())
 
 		Expect(
@@ -140,6 +144,21 @@ var _ = Describe("ReconcileSecrets", Ordered, func() {
 
 		Expect(shootClient.Get(ctx, client.ObjectKeyFromObject(createdSecret), createdSecret)).To(Succeed())
 		Expect(createdSecret.Data).To(HaveKeyWithValue("foo", []byte("extra")))
+
+		sourceSecret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{
+			Name:      "ssh-target-name",
+			Namespace: "flux-system",
+		}}
+		Expect(shootClient.Get(ctx, client.ObjectKeyFromObject(sourceSecret), sourceSecret)).To(Succeed())
+		sourceSecret.Type = corev1.SecretTypeOpaque
+		Expect(shootClient.Update(ctx, sourceSecret)).To(Succeed())
+
+		Expect(
+			ReconcileSecrets(ctx, log, seedClient, shootClient, extNS, config, resources),
+		).To(Succeed())
+
+		Expect(shootClient.Get(ctx, client.ObjectKeyFromObject(sourceSecret), sourceSecret)).To(Succeed())
+		Expect(sourceSecret.Type).To(Equal(corev1.SecretTypeDockerConfigJson))
 	})
 
 	It("should respect the target name and clean up the old secret", func() {
